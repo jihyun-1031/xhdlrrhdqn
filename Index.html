@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>단어 잡기 게임 - Word Catcher Game</title>
+    <style>
+        /* 폰트 및 기본 스타일 설정 */
+        @import url('https://fonts.googleapis.com/css2?family=Jua&display=swap');
+        
+        :root {
+            --primary-color: #3b82f6; /* Tailwind blue-500 */
+            --secondary-color: #f59e0b; /* Tailwind amber-500 (Star color) */
+            --bg-light: #f3f4f6; /* Tailwind gray-100 */
+            --card-bg: #ffffff;
+            --text-dark: #1f2937;
+        }
+
+        body {
+            font-family: 'Jua', sans-serif;
+            background-color: var(--bg-light);
+            color: var(--text-dark);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .game-container {
+            background-color: var(--card-bg);
+            border-radius: 1rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            padding: 24px;
+            width: 100%;
+            max-width: 800px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        h1 {
+            text-align: center;
+            color: var(--primary-color);
+            margin-bottom: 8px;
+            font-size: 2.5rem;
+        }
+        
+        .header-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 2px solid var(--primary-color);
+        }
+
+        .info-box {
+            font-size: 1.1rem;
+            font-weight: bold;
+        }
+
+        .game-area {
+            position: relative;
+            width: 100%;
+            height: 400px; /* 고정된 게임 영역 높이 */
+            background-color: #e0f2f1; /* 연한 민트 배경 */
+            border: 3px solid var(--primary-color);
+            border-radius: 0.75rem;
+            overflow: hidden; /* 단어들이 밖으로 나가지 않도록 */
+        }
+        
+        /* 단어/뜻 요소 스타일 */
+        .falling-element {
+            position: absolute;
+            top: 0;
+            padding: 8px 12px;
+            border-radius: 9999px; /* Pill shape */
+            font-size: 1rem;
+            font-weight: 500;
+            cursor: pointer;
+            user-select: none;
+            transition: transform 0.1s;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            min-width: 70px;
+            text-align: center;
+        }
+
+        .word {
+            background-color: #e0f7fa; /* 연한 하늘색 */
+            border: 2px solid #00bcd4;
+            color: #00838f;
+        }
+
+        .meaning {
+            background-color: #ffebee; /* 연한 핑크색 */
+            border: 2px solid #ff4081;
+            color: #d81b60;
+        }
+
+        .falling-element:hover {
+            transform: scale(1.05);
+        }
+        
+        /* 선택된 요소 스타일 */
+        .selected {
+            border: 3px solid var(--secondary-color);
+            box-shadow: 0 0 10px var(--secondary-color), 0 0 20px rgba(245, 158, 11, 0.5);
+            animation: pulse 1s infinite;
+        }
+
+        /* 매칭 성공 시 별 스타일 */
+        .matched-star {
+            background-color: var(--secondary-color);
+            border: 2px solid #f97316; /* 짙은 주황색 테두리 */
+            color: white;
+            animation: starFadeOut 1.5s forwards;
+            font-size: 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+        }
+        
+        .matched-star::before {
+            content: '⭐'; /* 별 이모지 */
+            margin-right: 5px;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1.0); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1.0); }
+        }
+
+        @keyframes starFadeOut {
+            0% { opacity: 1; transform: scale(1); }
+            100% { opacity: 0; transform: scale(1.5); }
+        }
+        
+        /* 버튼 스타일 */
+        button {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 1.25rem;
+            font-weight: bold;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            transition: background-color 0.3s ease, transform 0.1s;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        button:hover {
+            background-color: #2563eb; /* Darker blue */
+            transform: translateY(-1px);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            background-color: #9ca3af;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        /* 모바일 반응형 */
+        @media (max-width: 600px) {
+            .game-container {
+                padding: 15px;
+            }
+
+            h1 {
+                font-size: 2rem;
+            }
+
+            .header-controls {
+                flex-direction: column;
+                gap: 10px;
+            }
+
+            .game-area {
+                height: 300px;
+            }
+
+            .falling-element {
+                padding: 6px 10px;
+                font-size: 0.9rem;
+            }
+        }
+        
+        /* 모달 스타일 */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+            display: none; /* 초기에는 숨김 */
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background-color: var(--card-bg);
+            padding: 30px;
+            border-radius: 1rem;
+            text-align: center;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            max-width: 90%;
+            min-width: 300px;
+        }
+
+        .modal-content h2 {
+            color: #ef4444; /* Tailwind red-500 */
+            margin-top: 0;
+            font-size: 2rem;
+        }
+
+        .modal-content p {
+            font-size: 1.2rem;
+            margin: 15px 0;
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <h1>⭐ 단어 잡기 게임 (Word Catcher) ⭐</h1>
+
+    <div class="header-controls">
+        <div class="info-box">
+            점수: <span id="score">0</span>점
+        </div>
+        <div class="info-box">
+            남은 시간: <span id="timer">60</span>초
+        </div>
+        <button id="startButton">게임 시작</button>
+    </div>
+
+    <div id="gameArea" class="game-area">
+        <!-- 단어와 뜻이 떨어지는 영역 -->
+    </div>
+
+    <p style="font-size: 0.9rem; text-align: center; color: #6b7280;">
+        규칙: 떨어지는 영어 단어와 알맞은 뜻을 4초 안에 순서대로 클릭하여 매칭하세요!
+    </p>
+
+</div>
+
+<!-- 게임 종료 모달 -->
+<div id="gameOverModal" class="modal">
+    <div class="modal-content">
+        <h2>게임 종료!</h2>
+        <p>총 점수:</p>
+        <p id="finalScore" style="font-size: 3rem; color: var(--primary-color); font-weight: bold;">0점</p>
+        <button onclick="window.location.reload();">다시 시작</button>
+    </div>
+</div>
+
+<script>
+    // --- 데이터 정의 (토익 빈출 단어 예시) ---
+    const TOEIC_WORDS = [
+        { word: "effective", meaning: "효과적인", id: 1 },
+        { word: "immediately", meaning: "즉시", id: 2 },
+        { word: "postpone", meaning: "연기하다", id: 3 },
+        { word: "capacity", meaning: "수용력", id: 4 },
+        { word: "mandatory", meaning: "의무적인", id: 5 },
+        { word: "submit", meaning: "제출하다", id: 6 },
+        { word: "proposal", meaning: "제안", id: 7 },
+        { word: "confident", meaning: "확신하는", id: 8 },
+        { word: "complimentary", meaning: "무료의", id: 9 },
+        { word: "outstanding", meaning: "뛰어난", id: 10 },
+        { word: "negotiate", meaning: "협상하다", id: 11 },
+        { word: "resume", meaning: "재개하다", id: 12 },
+        { word: "access", meaning: "접근", id: 13 },
+        { word: "convenient", meaning: "편리한", id: 14 },
+        { word: "reliable", meaning: "신뢰할 수 있는", id: 15 },
+    ];
+
+    // --- 전역 변수 및 속도 설정 ---
+    const GAME_DURATION = 60; // 60초 제한시간
+    const MATCH_WINDOW_MS = 4000; // 매칭 허용 시간 4초
+    
+    // 속도 범위 설정 (약 1.5초 속도 차이를 위해 두 그룹 설정)
+    // 느린 속도 그룹 (약 6.6초 소요)
+    const SLOW_SPEED_MIN = 1.0; 
+    const SLOW_SPEED_MAX = 1.1; 
+    
+    // 빠른 속도 그룹 (약 4.9초 소요, 6.6 / 1.35 = 4.9)
+    const FAST_SPEED_MIN = 1.35; 
+    const FAST_SPEED_MAX = 1.45;
+
+    // 한 번에 생성할 단어 쌍의 수
+    const PAIRS_PER_SPAWN = 2; 
+
+    const gameArea = document.getElementById('gameArea');
+    const scoreDisplay = document.getElementById('score');
+    const timerDisplay = document.getElementById('timer');
+    const startButton = document.getElementById('startButton');
+    const modal = document.getElementById('gameOverModal');
+    const finalScoreDisplay = document.getElementById('finalScore');
+
+    let score = 0;
+    let timeLeft = GAME_DURATION;
+    let gameLoopId = null;
+    let timerId = null;
+    let isGameRunning = false;
+    let elementCounter = 0; // 고유 ID 부여를 위한 카운터
+
+    // 활성화된 요소와 선택된 요소 관리
+    // { elementId, pairId, type, top, speed, elementRef }
+    let activeElements = []; 
+    let selectedElement = null; // { elementId, pairId, type, clickTime, elementRef }
+    let lastSpawnTime = 0;
+    const SPAWN_INTERVAL_MS = 2500; // 2.5초마다 단어 쌍 생성 시도
+
+    // --- 초기화 및 시작 ---
+    function initGame() {
+        score = 0;
+        timeLeft = GAME_DURATION;
+        scoreDisplay.textContent = score;
+        timerDisplay.textContent = timeLeft;
+        gameArea.innerHTML = '';
+        activeElements = [];
+        selectedElement = null;
+        elementCounter = 0;
+        startButton.disabled = false;
+        startButton.textContent = '게임 시작';
+        modal.style.display = 'none';
+    }
+
+    function startGame() {
+        if (isGameRunning) return;
+        isGameRunning = true;
+        startButton.disabled = true;
+        startButton.textContent = '게임 중...';
+        
+        // 타이머 시작 (1초마다 업데이트)
+        timerId = setInterval(updateTimer, 1000);
+        
+        // 게임 루프 시작
+        lastSpawnTime = performance.now();
+        gameLoopId = requestAnimationFrame(gameLoop);
+    }
+
+    function updateTimer() {
+        timeLeft--;
+        timerDisplay.textContent = timeLeft;
+
+        if (timeLeft <= 0) {
+            endGame();
+        }
+    }
+
+    function endGame() {
+        isGameRunning = false;
+        cancelAnimationFrame(gameLoopId);
+        clearInterval(timerId);
+        
+        finalScoreDisplay.textContent = `${score}점`;
+        modal.style.display = 'flex';
+        startButton.textContent = '게임 종료됨';
+    }
+
+    // --- 단어/뜻 요소 생성 ---
+    function createFallingElement(wordObj, type, leftPosition, speed) { 
+        const id = elementCounter++;
+        const content = type === 'word' ? wordObj.word : wordObj.meaning;
+        
+        const element = document.createElement('div');
+        element.textContent = content;
+        element.className = `falling-element ${type}`;
+        element.dataset.elementId = id;
+        element.dataset.pairId = wordObj.id; // 매칭 키
+        element.dataset.type = type;
+        
+        // 받은 위치 사용
+        element.style.left = `${leftPosition}px`; 
+        element.style.top = `0px`;
+        
+        element.addEventListener('click', handleElementClick);
+        gameArea.appendChild(element);
+
+        activeElements.push({
+            elementId: id,
+            pairId: wordObj.id,
+            type: type,
+            top: 0,
+            speed: speed, // 속도 저장
+            elementRef: element
+        });
+    }
+    
+    /**
+     * 지정된 범위 내에서 무작위 속도를 생성하는 헬퍼 함수
+     */
+    function getRandomSpeed(min, max) {
+        return min + Math.random() * (max - min);
+    }
+    
+    /**
+     * 현재 생성할 요소의 위치가 이미 생성될 요소들과 겹치지 않도록 무작위 위치를 찾는 함수
+     * @param {number[]} existingPositions - 현재 배치할 요소들의 좌측 위치(left) 배열
+     * @param {number} areaWidth - 게임 영역의 전체 너비
+     * @param {number} elementWidthEstimate - 요소의 예상 너비 (충돌 감지용)
+     * @returns {number} 충돌하지 않는 새로운 좌측 위치 (left) 값
+     */
+    function getRandomLeftPosition(existingPositions, areaWidth, elementWidthEstimate) {
+        const buffer = 10; // 게임 영역 경계에서 떨어진 여백
+        // 요소의 너비와 버퍼를 뺀, 유효한 최대 left 위치
+        const maxLeft = areaWidth - elementWidthEstimate - buffer;
+        
+        let newLeft = buffer; // 초기값 설정
+        let attempts = 0;
+        const maxAttempts = 50; // 최대 시도 횟수 제한
+
+        while (attempts < maxAttempts) {
+            // 안전한 범위 내에서 무작위 위치 생성
+            newLeft = buffer + Math.random() * maxLeft;
+            
+            let colliding = false;
+            // 현재 배치된 위치들과 충돌 검사
+            for (const existingLeft of existingPositions) {
+                // 충돌 조건: 1차원 AABB 검사 (새 요소 시작 < 기존 요소 끝 && 새 요소 끝 > 기존 요소 시작)
+                if (newLeft < (existingLeft + elementWidthEstimate) && 
+                    (newLeft + elementWidthEstimate) > existingLeft) {
+                    colliding = true;
+                    break;
+                }
+            }
+
+            if (!colliding) {
+                // 충돌하지 않으면 이 위치를 사용
+                return newLeft;
+            }
+
+            attempts++;
+        }
+        
+        // 최대 시도 후에도 충돌이 해결되지 않으면, 그냥 마지막 위치를 반환 (겹침이 발생할 수 있으나 최악의 경우를 대비)
+        return newLeft; 
+    }
+
+
+    function trySpawnElements(currentTime) {
+        if (currentTime - lastSpawnTime > SPAWN_INTERVAL_MS) {
+            lastSpawnTime = currentTime;
+            
+            const areaWidth = gameArea.clientWidth;
+            // 요소의 최대 너비 추정치 (충분히 넉넉하게 잡아서 겹침 방지)
+            const elementWidthEstimate = 120; 
+            const totalElements = PAIRS_PER_SPAWN * 2; // 한 번에 총 4개의 요소 생성
+
+            let elementsToSpawn = [];
+            let usedWordsIndices = new Set();
+            let generatedLeftPositions = [];
+            
+            // 1. 2쌍의 단어/뜻 데이터 준비 및 충돌 없는 위치 생성
+            for (let i = 0; i < PAIRS_PER_SPAWN; i++) {
+                // 랜덤으로, 중복되지 않은 단어 인덱스 찾기
+                let randomIndex;
+                do {
+                    randomIndex = Math.floor(Math.random() * TOEIC_WORDS.length);
+                } while (usedWordsIndices.has(randomIndex));
+                usedWordsIndices.add(randomIndex);
+                const wordObj = TOEIC_WORDS[randomIndex];
+
+                // --- 1.5초 차이를 위한 속도 설정 ---
+                const isWordFast = Math.random() < 0.5; // 50% 확률로 단어가 빠르게
+                
+                let speedWord;
+                let speedMeaning;
+
+                if (isWordFast) {
+                    // 단어는 빠르게, 뜻은 느리게
+                    speedWord = getRandomSpeed(FAST_SPEED_MIN, FAST_SPEED_MAX);
+                    speedMeaning = getRandomSpeed(SLOW_SPEED_MIN, SLOW_SPEED_MAX);
+                } else {
+                    // 단어는 느리게, 뜻은 빠르게
+                    speedWord = getRandomSpeed(SLOW_SPEED_MIN, SLOW_SPEED_MAX);
+                    speedMeaning = getRandomSpeed(FAST_SPEED_MIN, FAST_SPEED_MAX);
+                }
+                // ------------------------------------
+                
+                // 단어 위치 생성 (충돌 검사 및 위치 기록)
+                const leftWord = getRandomLeftPosition(generatedLeftPositions, areaWidth, elementWidthEstimate);
+                generatedLeftPositions.push(leftWord);
+
+                // 뜻 위치 생성 (충돌 검사 및 위치 기록)
+                const leftMeaning = getRandomLeftPosition(generatedLeftPositions, areaWidth, elementWidthEstimate);
+                generatedLeftPositions.push(leftMeaning);
+                
+                elementsToSpawn.push({ wordObj, type: 'word', speed: speedWord, left: leftWord });
+                elementsToSpawn.push({ wordObj, type: 'meaning', speed: speedMeaning, left: leftMeaning });
+            }
+            
+            // 2. 준비된 요소 생성
+            elementsToSpawn.forEach(elementData => {
+                createFallingElement(
+                    elementData.wordObj, 
+                    elementData.type, 
+                    elementData.left,
+                    elementData.speed
+                );
+            });
+        }
+    }
+
+    // --- 게임 루프 (애니메이션) ---
+    let lastTime = 0;
+
+    function gameLoop(currentTime) {
+        if (!isGameRunning) return;
+
+        const deltaTime = currentTime - lastTime;
+        lastTime = currentTime;
+
+        // 1. 새 요소 생성 시도
+        trySpawnElements(currentTime);
+
+        // 2. 요소 위치 업데이트 및 경계 검사
+        
+        for (let i = activeElements.length - 1; i >= 0; i--) {
+            const elementData = activeElements[i];
+            
+            // 요소마다 저장된 고유 속도를 사용하여 이동 거리 계산
+            // deltaTime / 16.67 은 대략 1 (60fps 기준)이므로, speed가 초당 이동 픽셀을 결정함
+            const elementSpeed = elementData.speed * (deltaTime / 16.67); 
+            
+            // 위치 업데이트
+            elementData.top += elementSpeed;
+            elementData.elementRef.style.top = `${elementData.top}px`;
+
+            // 경계 검사 (요소가 화면을 벗어났는지)
+            if (elementData.top > gameArea.clientHeight) {
+                // 화면 밖으로 나간 요소 제거
+                gameArea.removeChild(elementData.elementRef);
+                activeElements.splice(i, 1);
+            }
+        }
+
+        gameLoopId = requestAnimationFrame(gameLoop);
+    }
+    
+    // --- 상호작용 및 매칭 로직 ---
+    
+    function handleElementClick(event) {
+        if (!isGameRunning) return;
+        
+        const clickedElementRef = event.currentTarget;
+        const elementId = parseInt(clickedElementRef.dataset.elementId);
+        const pairId = parseInt(clickedElementRef.dataset.pairId);
+        const type = clickedElementRef.dataset.type;
+        const clickTime = performance.now();
+
+        // 선택된 요소가 이미 있는 경우
+        if (selectedElement) {
+            // 같은 요소 재클릭 -> 선택 해제
+            if (selectedElement.elementId === elementId) {
+                clickedElementRef.classList.remove('selected');
+                selectedElement = null;
+                return;
+            }
+
+            // 이미 선택된 요소와 다른 타입인지 확인
+            if (selectedElement.type === type) {
+                // 같은 타입이므로 이전 선택 해제 후 현재 요소 선택
+                selectedElement.elementRef.classList.remove('selected');
+                selectedElement = { elementId, pairId, type, clickTime, elementRef: clickedElementRef };
+                clickedElementRef.classList.add('selected');
+                return;
+            }
+
+            // 다른 타입의 요소가 선택됨 -> 매칭 시도
+            
+            // 1. ID 일치 확인
+            const isPairMatch = selectedElement.pairId === pairId;
+            
+            // 2. 시간 제한 확인 (4초 이내)
+            const timeDiff = clickTime - selectedElement.clickTime;
+            const isTimeWithinLimit = timeDiff <= MATCH_WINDOW_MS;
+
+            if (isPairMatch && isTimeWithinLimit) {
+                // --- 매칭 성공 ---
+                
+                // 점수 업데이트
+                score += 2;
+                scoreDisplay.textContent = score;
+
+                // 시각적 효과 (별로 변경)
+                transformToStar(selectedElement.elementRef);
+                transformToStar(clickedElementRef);
+                
+                // activeElements에서 제거
+                removeActiveElement(selectedElement.elementId);
+                removeActiveElement(elementId);
+
+            } else {
+                // --- 매칭 실패 (ID 불일치 또는 시간 초과) ---
+                
+                // 모든 선택 해제 (시각적 피드백 없음, 그냥 초기화)
+                selectedElement.elementRef.classList.remove('selected');
+            }
+            
+            // 선택 초기화
+            selectedElement = null;
+
+        } else {
+            // 첫 번째 요소 선택
+            selectedElement = { elementId, pairId, type, clickTime, elementRef: clickedElementRef };
+            clickedElementRef.classList.add('selected');
+        }
+    }
+
+    function transformToStar(elementRef) {
+        // 기존 클래스 제거 및 새로운 매칭 스타 클래스 추가
+        elementRef.classList.remove('falling-element', 'word', 'meaning', 'selected');
+        elementRef.classList.add('matched-star');
+        
+        // 이벤트 리스너 제거
+        elementRef.removeEventListener('click', handleElementClick);
+        
+        // 1.5초 후 DOM에서 제거 (CSS 애니메이션 완료 시간과 일치)
+        setTimeout(() => {
+            if (elementRef.parentNode === gameArea) {
+                gameArea.removeChild(elementRef);
+            }
+        }, 1500);
+    }
+    
+    function removeActiveElement(id) {
+        const index = activeElements.findIndex(el => el.elementId === id);
+        if (index !== -1) {
+            activeElements.splice(index, 1);
+        }
+    }
+    
+    // --- 이벤트 리스너 등록 ---
+    startButton.addEventListener('click', startGame);
+
+    // 게임 초기화
+    initGame();
+
+</script>
+
+</body>
+</html>
